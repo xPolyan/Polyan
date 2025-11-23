@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Polyan | Web3 & AI</title>
+    <style>
+        /* --- Variables & Reset --- */
+        :root {
+            --bg-dark: #050a14;
+            --bg-panel: rgba(20, 25, 40, 0.5);
+            --accent-cyan: #00f2ff;
+            --accent-purple: #7b61ff;
+            --text-main: #e2e8f0;
+            --text-muted: #94a3b8;
+            --border-color: rgba(255, 255, 255, 0.08);
+            --glow: 0 0 25px rgba(0, 242, 255, 0.2);
+            --font-main: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            --font-mono: 'Courier New', Courier, monospace;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(123, 97, 255, 0.2) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(0, 242, 255, 0.15) 0%, transparent 40%),
+                radial-gradient(circle at 50% 50%, rgba(123, 97, 255, 0.05) 0%, transparent 60%);
+            background-size: 150% 150%;
+            animation: bgPulse 15s ease-in-out infinite alternate;
+            
+            color: var(--text-main);
+            font-family: var(--font-main);
+            line-height: 1.6;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem 1rem;
+            overflow-x: hidden;
+        }
+
+        /* --- Layout --- */
+        .container {
+            width: 100%;
+            max-width: 580px;
+            position: relative;
+            z-index: 1;
+            animation: slideUp 1s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        /* --- Profile / Hero --- */
+        .hero {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        /* --- AVATAR STRUCTURE --- */
+        
+        /* 1. Container: Holds position + Float Animation. 
+              Click event is attached here. */
+        .avatar-container {
+            position: relative;
+            width: 130px;
+            height: 130px;
+            margin: 0 auto 1.5rem;
+            cursor: pointer;
+            /* No overflow hidden here, so the dot can stick out */
+        }
+
+        /* The Float Animation Class */
+        .anim-floating {
+            animation: float 6s ease-in-out infinite;
+        }
+
+        /* 2. Mask: Handles Circular Crop + Border + Shadow. 
+              This clips the square video, but NOT the dot. */
+        .avatar-mask {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            box-shadow: var(--glow);
+            overflow: hidden; /* Clips the video */
+            position: relative;
+            background-color: #000;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        /* Hover Effect (only when not playing) */
+        .avatar-container:not(.is-playing):hover .avatar-mask {
+            transform: scale(1.05);
+            box-shadow: 0 0 40px rgba(0, 242, 255, 0.3);
+        }
+
+        /* Avatar Content (Img & Video) */
+        .avatar-content {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: opacity 0.3s ease;
+        }
+
+        /* Default State */
+        .avatar-img { opacity: 1; z-index: 2; }
+        .avatar-video { opacity: 0; z-index: 1; }
+
+        /* Playing State (Applied to Container) */
+        .avatar-container.is-playing .avatar-img {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .avatar-container.is-playing .avatar-video {
+            opacity: 1;
+            z-index: 3;
+        }
+
+        /* 3. Status Indicator: Outside the mask, inside the container. 
+              Sits strictly ON TOP. */
+        .status-indicator {
+            position: absolute;
+            bottom: 6px;
+            right: 6px;
+            width: 18px;
+            height: 18px;
+            background-color: var(--accent-cyan);
+            border: 3px solid var(--bg-dark);
+            border-radius: 50%;
+            box-shadow: 0 0 15px var(--accent-cyan);
+            animation: pulseDot 2s infinite;
+            z-index: 10; /* High Z-Index ensures visibility */
+        }
+
+        /* --- Typography --- */
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            letter-spacing: -1px;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(135deg, #fff 0%, #94a3b8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .subtitle {
+            color: var(--accent-cyan);
+            font-family: var(--font-mono);
+            font-size: 0.95rem;
+            opacity: 0.9;
+            background: rgba(0, 242, 255, 0.1);
+            padding: 4px 12px;
+            border-radius: 20px;
+            border: 1px solid rgba(0, 242, 255, 0.2);
+            display: inline-block;
+        }
+
+        /* --- Cards / Content --- */
+        .section {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 1.75rem;
+            margin-bottom: 1.5rem;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), border-color 0.3s ease, box-shadow 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .section::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.03), transparent);
+            transition: 0.5s;
+        }
+
+        .section:hover {
+            border-color: rgba(123, 97, 255, 0.3);
+            transform: translateY(-5px);
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+        }
+
+        .section:hover::after {
+            left: 100%;
+        }
+
+        .section h2 {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--text-muted);
+            margin-bottom: 1.2rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section h2::before {
+            content: '';
+            display: block;
+            width: 8px;
+            height: 8px;
+            background-color: var(--accent-purple);
+            border-radius: 50%;
+            box-shadow: 0 0 10px var(--accent-purple);
+        }
+
+        .content-list {
+            list-style: none;
+        }
+
+        .content-list li {
+            margin-bottom: 1.2rem;
+            padding-left: 1.2rem;
+            border-left: 2px solid var(--border-color);
+            position: relative;
+        }
+
+        .content-list li::before {
+            content: '';
+            position: absolute;
+            left: -2px;
+            top: 0;
+            height: 0%;
+            width: 2px;
+            background: var(--accent-cyan);
+            transition: height 0.3s ease;
+        }
+
+        .content-list li:hover::before {
+            height: 100%;
+        }
+
+        .content-list li:last-child {
+            margin-bottom: 0;
+        }
+
+        .content-list li strong {
+            color: #fff;
+            font-weight: 600;
+        }
+
+        /* Inline Links */
+        .link-highlight {
+            color: var(--accent-cyan);
+            text-decoration: none;
+            border-bottom: 1px dashed var(--accent-cyan);
+            transition: all 0.2s;
+        }
+        .link-highlight:hover {
+            background: rgba(0, 242, 255, 0.1);
+            border-bottom-style: solid;
+        }
+
+        /* --- Socials --- */
+        .social-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 12px;
+        }
+
+        .social-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            color: var(--text-main);
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .social-btn:hover {
+            background: rgba(0, 242, 255, 0.08);
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+            box-shadow: 0 0 20px rgba(0, 242, 255, 0.1);
+            transform: translateY(-2px);
+        }
+
+        /* --- Animations --- */
+        @keyframes bgPulse {
+            0% { background-position: 0% 0%; }
+            100% { background-position: 100% 100%; }
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(40px); filter: blur(10px); }
+            to { opacity: 1; transform: translateY(0); filter: blur(0); }
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        @keyframes pulseDot {
+            0% { box-shadow: 0 0 0 0 rgba(0, 242, 255, 0.7); }
+            70% { box-shadow: 0 0 0 6px rgba(0, 242, 255, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(0, 242, 255, 0); }
+        }
+
+        /* Mobile Tweaks */
+        @media (max-width: 600px) {
+            .social-grid {
+                grid-template-columns: 1fr;
+            }
+            h1 { font-size: 2rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <main class="container">
+        
+        <!-- Hero Section -->
+        <section class="hero">
+            
+            <!-- 
+               STRUCTURE FIX:
+               1. avatar-container: Holds position & Float animation.
+               2. avatar-mask: Holds overflow:hidden for the video.
+               3. status-indicator: Sits OUTSIDE the mask, so it's not clipped.
+            -->
+            <div class="avatar-container anim-floating" id="avatar-container" title="Click to reveal">
+                
+                <!-- Inner Mask (Clips Square Video to Circle) -->
+                <div class="avatar-mask">
+                    <img 
+                        src="https://i.imgur.com/EFXQ6Xn.png" 
+                        alt="Polyan" 
+                        class="avatar-content avatar-img" 
+                        onerror="this.src='https://ui-avatars.com/api/?name=Polyan&background=000&color=fff&size=256'"
+                    >
+                    <video 
+                        class="avatar-content avatar-video" 
+                        id="avatar-video"
+                        muted 
+                        playsinline
+                        preload="auto"
+                        src="https://github.com/xPolyan/monk.mp4/raw/refs/heads/main/grok-video-0027d2f7-f9a3-4680-8e06-77cda4c902b4%20(3).mp4">
+                    </video>
+                </div>
+
+                <!-- Status Dot (Now outside the mask, will overlay perfectly) -->
+                <div class="status-indicator"></div>
+            </div>
+            
+            <h1>Polyan</h1>
+            <p class="subtitle">&lt;DeFi Strategist & AI Student /&gt;</p>
+        </section>
+
+        <!-- About: Crypto -->
+        <section class="section">
+            <h2>On Chain</h2>
+            <ul class="content-list">
+                <li>
+                    Earning from DeFi strategies, ICOs, airdrops, and crypto trading. <strong>Full-time in crypto since 2021.</strong>
+                </li>
+                <li>
+                    Creator of <a href="https://farcaster.xyz/~/channel/base-lovers/join?inviteCode=vkNmrmyBjnhNIvqoC5O5Mw" target="_blank" class="link-highlight">Base-lovers</a> — a Farcaster community where anyone can share Base content. I also make memes, share content, and post live photos on Farcaster and Baseapp.
+                </li>
+            </ul>
+        </section>
+
+        <!-- About: Studies -->
+        <section class="section">
+            <h2>IRL Focus</h2>
+            <ul class="content-list">
+                <li>
+                    <strong>AI Technologies.</strong> Exploring LLMs, generative models, and the intersection of code and cognition.
+                </li>
+                <li>
+                    <strong>Psychology.</strong> Studying human behavior to better understand market sentiment and game theory.
+                </li>
+            </ul>
+        </section>
+
+        <!-- Socials -->
+        <section class="section">
+            <h2>Connect</h2>
+            <div class="social-grid">
+                <a href="https://farcaster.xyz/polyan.base.eth" target="_blank" class="social-btn">Farcaster</a>
+                <a href="https://base.app/profile/polyan" target="_blank" class="social-btn">Baseapp</a>
+                <a href="https://x.com/xPolyan" target="_blank" class="social-btn">X / Twitter</a>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const container = document.getElementById('avatar-container');
+            const video = document.getElementById('avatar-video');
+
+            container.addEventListener('click', () => {
+                if (container.classList.contains('is-playing')) return;
+
+                // Stop floating animation
+                container.classList.remove('anim-floating');
+
+                // Switch to video view
+                container.classList.add('is-playing');
+
+                // Play video
+                video.currentTime = 0;
+                video.play().catch(err => console.error("Video failed to play", err));
+            });
+
+            video.addEventListener('ended', () => {
+                // Return to static image view
+                container.classList.remove('is-playing');
+                
+                // Note: We do NOT add 'anim-floating' back, per instructions.
+                // The avatar stays static.
+            });
+        });
+    </script>
+
+</body>
+</html>
